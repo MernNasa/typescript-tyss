@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TopBrains: Cloud Architecture Proposal</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- Styles -->
+    <link rel="stylesheet" href="./style.css">
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .comparison-table td,
+        .comparison-table th {
+            padding: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .comparison-table th {
+            color: var(--text-main);
+            text-align: left;
+        }
+
+        .positive {
+            color: #4ade80;
+        }
+
+        .negative {
+            color: #f87171;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <!-- Executive Header -->
+        <header class="hero" style="min-height: 40vh; align-items: flex-start; text-align: left; padding-left: 1rem;">
+            <div class="tech-tag" style="background: rgba(59, 130, 246, 0.2); color: #60a5fa; border-color: #60a5fa;">
+                PROJECT: TOPBRAINS INFRASTRUCTURE</div>
+            <h1 style="font-size: 3rem; margin-bottom: 1rem;">TopBrains Architecture Modernization</h1>
+            <p style="max-width: 800px; margin: 0; font-size: 1.3rem; color: var(--text-main);">
+                A strategic shift to <strong>Serverless Containers (AWS Fargate)</strong> to support 10,000 users with
+                zero performance degradation, reducing operational costs by <strong>60%</strong> via rapid auto-scaling.
+            </p>
+        </header>
+
+        <!-- Executive Summary Cards -->
+        <section class="features-grid" style="margin-top: -2rem;">
+            <div class="card" style="border-top: 4px solid var(--primary);">
+                <h3><i class="fas fa-bullseye"></i> Objective</h3>
+                <p>Support <strong>3,000 - 5,000 concurrent users</strong> during peak contests while minimizing idle
+                    costs during the rest of the day.</p>
+            </div>
+            <div class="card" style="border-top: 4px solid var(--secondary);">
+                <h3><i class="fas fa-chart-line"></i> The Strategy</h3>
+                <p>Hybrid Compute: Run core services on stable instances, but handle traffic spikes using <strong>Spot
+                        Instances (70% discount)</strong>.</p>
+            </div>
+            <div class="card" style="border-top: 4px solid #4ade80;">
+                <h3><i class="fas fa-rupee-sign"></i> Projected Savings</h3>
+                <p>Moving from "Always-On" servers to "On-Demand" scaling reduces monthly spend from ₹35,000 to
+                    <strong>₹12,000</strong>.
+                </p>
+            </div>
+        </section>
+
+        <!-- 1. The Challenge -->
+        <section>
+            <h2>1. The Challenge: "The Burst Traffic"</h2>
+            <div class="card">
+                <p>Our traffic pattern is <strong>volatile</strong>. We have two distinct states:</p>
+                <ul style="margin-left: 1.5rem; margin-top: 1rem; color: var(--text-muted);">
+                    <li style="margin-bottom: 0.5rem;"><strong>State A (Quiet):</strong> 20 hours/day. Only 50-100
+                        users. Hardware is 95% idle.</li>
+                    <li style="margin-bottom: 0.5rem;"><strong>State B (Peak):</strong> 4 hours/day. 5,000 users.
+                        Hardware is 100% maximized.</li>
+                </ul>
+                <p style="margin-top: 1rem;"><strong>Traditional Problem:</strong> If we buy servers for State B, we
+                    waste money during State A. If we buy for State A, the system crashes during State B.</p>
+            </div>
+        </section>
+
+        <!-- 2. The Solution Architecture -->
+        <section>
+            <h2>2. The Solution: Elastic Fargate Architecture</h2>
+            <div class="card">
+                <h3>High-Level Topology</h3>
+                <p>We utilize <strong>AWS Application Auto Scaling</strong> to dynamically resize our fleet in under 90
+                    seconds.</p>
+                <div class="diagram-container">
+                    <pre class="mermaid">
+graph LR
+    %% Traffic
+    Traffic["User Traffic<br/>(Volatile)"]
+    
+    %% Balancer
+    ALB["Load Balancer<br/>(Traffic Distribution)"]
+    
+    %% Application Cluster
+    subgraph "Application Fleet (Hybrid)"
+        Base["Base Layer (On-Demand)<br/>Reliability Guarantee"]
+        Burst["Burst Layer (Spot)<br/>Cost Efficiency"]
+    end
+    
+    %% Autoscaler
+    Scaler["<i class='fas fa-robot'></i> Intelligent Auto-Scaler"]
+    
+    %% Connections
+    Traffic --> ALB
+    ALB --> Base
+    ALB --> Burst
+    
+    Scaler -.->|CPU > 50%?| Burst
+    Burst -.->|Add +10 Containers| ALB
+                    </pre>
+                </div>
+
+                <h4 style="margin-top: 2rem;">How We Ensure Stability (No Compromise):</h4>
+                <ul class="step-list" style="margin-top: 1rem;">
+                    <li class="step-item">
+                        <strong>The "Base" Fleet:</strong> We keep 2-3 containers running 24/7 on standard pricing. This
+                        ensures there is <em>always</em> something running, even if AWS runs out of Spot capacity
+                        (rare). <strong>(Risk Mitigation)</strong>
+                    </li>
+                    <li class="step-item">
+                        <strong>The "Spot" Fleet:</strong> When traffic climbs, we spin up "Spot" containers. These are
+                        spare AWS servers sold at a massive discount (-70%). Since our API is stateless, if one
+                        disappears, another replaces it instantly. The user never notices.
+                    </li>
+                    <li class="step-item">
+                        <strong>Queue-based Throttling:</strong> If 10,000 users hit "Submit" at the exact same second,
+                        we don't crash. We queue the requests in <strong>AWS SQS</strong> and process them sequentially.
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- 3. Financial Comparison -->
+        <section>
+            <h2>3. ROI & Cost Analysis (Managerial View)</h2>
+            <div class="card">
+                <h3>Traditional vs. Proposed Architecture</h3>
+                <table class="comparison-table" style="width: 100%; margin-top: 1rem; border-collapse: collapse;">
+                    <thead style="background: rgba(255,255,255,0.05);">
+                        <tr>
+                            <th>Cost Component</th>
+                            <th>Traditional (Fixed Capacity)</th>
+                            <th>Proposed (Elastic Scale)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Compute Strategy</strong></td>
+                            <td>Provision for peak (5000 users) 24/7</td>
+                            <td>Base (200 users) + Burst (5k)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Server Utilization</strong></td>
+                            <td class="negative">15% (huge waste)</td>
+                            <td class="positive">85% (efficient)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Cost per Month</strong></td>
+                            <td class="negative">₹ 38,500</td>
+                            <td class="positive">₹ 12,200</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Operational Overhead</strong></td>
+                            <td class="negative">High (Patching, Upgrades)</td>
+                            <td class="positive">Zero (Serverless Fargate)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 4. Implementation Plan -->
+        <section>
+            <h2>4. Implementation Roadmap</h2>
+            <div class="features-grid">
+                <div class="card">
+                    <h3>Phase 1: Pilot</h3>
+                    <p style="color: var(--text-muted); font-size: 0.9rem;">Week 1</p>
+                    <p>Deploy Spring Boot on Fargate (Base capacity only). Connect to MongoDB Atlas. Verify connectivity
+                        and security.</p>
+                </div>
+                <div class="card">
+                    <h3>Phase 2: Auto-Scaling</h3>
+                    <p style="color: var(--text-muted); font-size: 0.9rem;">Week 2</p>
+                    <p>Configure CloudWatch Alarms. <br><em>Rule: "Add 5 tasks if CPU > 50%"</em>. Stress test with
+                        JMeter to simulate 3k users.</p>
+                </div>
+                <div class="card">
+                    <h3>Phase 3: Cost Optimization</h3>
+                    <p style="color: var(--text-muted); font-size: 0.9rem;">Week 3</p>
+                    <p>Switch the Auto-Scaling group to use "Fargate Spot" capability. This activates the 70% billing
+                        discount.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4.5 Enterprise Security & Observability (The "Wow" Factor) -->
+        <section>
+            <h2><i class="fas fa-gem"></i> Professional Grade Features</h2>
+            <div class="features-grid">
+                <div class="card" style="border-top: 3px solid #f472b6;">
+                    <h4><i class="fas fa-eye"></i> Observability (X-Ray)</h4>
+                    <p>We will enable <strong>AWS X-Ray</strong> tracing. This allows us to see exactly which database
+                        query slowed down a user's request. <em>"Why is the login slow?"</em> - X-Ray answers this
+                        instantly.</p>
+                </div>
+                <div class="card" style="border-top: 3px solid #60a5fa;">
+                    <h4><i class="fas fa-lock"></i> WAF Protection</h4>
+                    <p>We place <strong>AWS WAF (Web Firewall)</strong> in front of the Load Balancer. It automatically
+                        blocks SQL Injection attacks and "DDoS" bots from China/Russia before they touch our app.</p>
+                </div>
+                <div class="card" style="border-top: 3px solid #a78bfa;">
+                    <h4><i class="fas fa-sync"></i> Disaster Recovery</h4>
+                    <p><strong>RPO/RTO: &lt; 15 mins.</strong> If the Mumbai region fails, we have cross-region
+                        replication logic ready for Singapore. (Optional expansion).</p>
+                </div>
+            </div>
+
+            <!-- Live Metrics Mockup -->
+            <div class="card">
+                <h3><i class="fas fa-laptop-medical"></i> Manager's Dashboard (CloudWatch View)</h3>
+                <p>What you will see on launch day:</p>
+
+                <div style="display:flex; gap:1rem; margin-top:1rem; flex-wrap:wrap;">
+                    <div
+                        style="flex:1; background:rgba(0,0,0,0.4); padding:1rem; border-radius:8px; border:1px solid rgba(255,255,255,0.1);">
+                        <h4 style="color:#94a3b8; font-size:0.9rem; margin-bottom:0.5rem">Active Users</h4>
+                        <div style="font-size:2rem; font-weight:bold; color:#4ade80">4,892</div>
+                        <div style="color:#4ade80; font-size:0.8rem">▲ 12% vs last hour</div>
+                    </div>
+                    <div
+                        style="flex:1; background:rgba(0,0,0,0.4); padding:1rem; border-radius:8px; border:1px solid rgba(255,255,255,0.1);">
+                        <h4 style="color:#94a3b8; font-size:0.9rem; margin-bottom:0.5rem">Cost / Hour</h4>
+                        <div style="font-size:2rem; font-weight:bold; color:#60a5fa">₹ 14.20</div>
+                        <div style="color:#94a3b8; font-size:0.8rem">Optimized (Spot Active)</div>
+                    </div>
+                    <div
+                        style="flex:1; background:rgba(0,0,0,0.4); padding:1rem; border-radius:8px; border:1px solid rgba(255,255,255,0.1);">
+                        <h4 style="color:#94a3b8; font-size:0.9rem; margin-bottom:0.5rem">Response Time</h4>
+                        <div style="font-size:2rem; font-weight:bold; color:#f87171">42ms</div>
+                        <div style="color:#f87171; font-size:0.8rem">▼ 5ms Improvement</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. Modern DevOps & CI/CD Strategy -->
+        <section>
+            <h2>5. Zero-Touch Deployment (CI/CD)</h2>
+            <div class="card">
+                <h3><i class="fas fa-rocket"></i> The "GitOps" Pipeline</h3>
+                <p>We do not deploy manually. Every commit to GitHub triggers an automated pipeline that builds, tests,
+                    and updates the infrastructure safely.</p>
+
+                <div class="diagram-container">
+                    <pre class="mermaid">
+graph LR
+    %% Actors
+    Dev["Developer"]
+    GitHub["GitHub Repo<br/>(Source Truth)"]
+    
+    %% CI Phase
+    subgraph "CI: Build & Test (GitHub Actions)"
+        Build["Build JAR"]
+        Test["Unit Tests"]
+        Docker["Docker Build"]
+        Scan["Security Scan<br/>(Trivy)"]
+    end
+    
+    %% Registry
+    ECR["AWS ECR<br/>(Image Registry)"]
+    
+    %% CD Phase
+    subgraph "CD: Deployment (Terraform/AWS)"
+        Infra["Terraform Plan"]
+        Update["Update ECS Service"]
+        Verify["Health Check"]
+    end
+    
+    %% Flow
+    Dev -->|git push| GitHub
+    GitHub -->|Trigger| Build
+    Build --> Test
+    Test --> Docker
+    Docker --> Scan
+    Scan -->|Push Image| ECR
+    
+    ECR -->|New Tag| Update
+    Update --> Verify
+                    </pre>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3><i class="fas fa-code"></i> Step-by-Step GitHub Actions Workflow</h3>
+                <p>Create this file at <code>.github/workflows/deploy.yml</code> to automate the entire process.</p>
+
+                <div
+                    style="background: rgba(0,0,0,0.3); padding: 1rem; border-radius: 8px; font-family: monospace; font-size: 0.85rem; overflow-x: auto;">
+                    <div style="color: #60a5fa;">name: Deploy TopBrains</div>
+                    <div style="color: #94a3b8;">on: [push]</div>
+                    <br>
+                    <div style="color: #f87171;">jobs:</div>
+                    <div style="padding-left: 1rem;">
+                        <span style="color: #f87171;">build-and-deploy:</span><br>
+                        <span style="color: #4ade80;">runs-on:</span> ubuntu-latest<br>
+                        <span style="color: #f87171;">steps:</span><br>
+
+                        <!-- Step 1 -->
+                        <div
+                            style="padding-left: 1rem; margin-top: 0.5rem; border-left: 2px solid #3b82f6; padding-left: 1rem;">
+                            <span style="color: #94a3b8;"># 1. Checkout Code</span><br>
+                            - uses: actions/checkout@v3
+                        </div>
+
+                        <!-- Step 2 -->
+                        <div
+                            style="padding-left: 1rem; margin-top: 0.5rem; border-left: 2px solid #3b82f6; padding-left: 1rem;">
+                            <span style="color: #94a3b8;"># 2. Java Build</span><br>
+                            - name: Set up JDK 17<br>
+                            &nbsp;&nbsp;uses: actions/setup-java@v3<br>
+                            - run: mvn clean package
+                        </div>
+
+                        <!-- Step 3 -->
+                        <div
+                            style="padding-left: 1rem; margin-top: 0.5rem; border-left: 2px solid #3b82f6; padding-left: 1rem;">
+                            <span style="color: #94a3b8;"># 3. Build & Push Docker Image</span><br>
+                            - name: Login to ECR<br>
+                            &nbsp;&nbsp;uses: aws-actions/amazon-ecr-login@v1<br>
+                            - run: |<br>
+                            &nbsp;&nbsp;&nbsp;&nbsp;docker build -t TopBrains:${{ github.sha }} .<br>
+                            &nbsp;&nbsp;&nbsp;&nbsp;docker push 1234.dkr.ecr.ap-south-1.amazonaws.com/TopBrains:${{
+                            github.sha }}
+                        </div>
+
+                        <!-- Step 4 -->
+                        <div
+                            style="padding-left: 1rem; margin-top: 0.5rem; border-left: 2px solid #3b82f6; padding-left: 1rem;">
+                            <span style="color: #94a3b8;"># 4. Force Deployment (Zero Downtime)</span><br>
+                            - name: Deploy to ECS<br>
+                            &nbsp;&nbsp;run: |<br>
+                            &nbsp;&nbsp;&nbsp;&nbsp;aws ecs update-service --cluster topbrains-cluster --service
+                            api-service --force-new-deployment
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="features-grid">
+                <div class="card">
+                    <h4><i class="fas fa-shield-alt"></i> Security Scanning</h4>
+                    <p>The pipeline automatically runs <strong>Trivy</strong> to scan Docker images for vulnerabilities
+                        before they ever reach production.</p>
+                </div>
+                <div class="card">
+                    <h4><i class="fas fa-undo"></i> Instant Rollback</h4>
+                    <p>If a bug is found, we simply re-run the previous GitHub Action job. Rolling back takes 30
+                        seconds.</p>
+                </div>
+                <div class="card">
+                    <h4><i class="fas fa-robot"></i> Infrastructure as Code</h4>
+                    <p>We use <strong>Terraform</strong> to manage the AWS VPC, ALB, and Fargate tasks. No manual
+                        clicking in the AWS Console.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. DevOps Execution Handbook -->
+        <section>
+            <h2>6. DevOps Execution Runbook (AWS Manual)</h2>
+            <p style="margin-bottom: 2rem; color: var(--text-muted);">Exact execution steps for the Engineering Team to
+                provision the TopBrains Infrastructure.</p>
+
+            <!-- Network Phase -->
+            <div class="card" style="border-left: 4px solid var(--accent);">
+                <h3><i class="fas fa-network-wired"></i> Phase A: Networking (VPC)</h3>
+                <ul class="step-list">
+                    <li class="step-item">
+                        <strong>1. Create VPC</strong>
+                        <p>Go to VPC Console -> "Create VPC". Name: <code>TopBrains-VPC</code>. IPv4 CIDR:
+                            <code>10.0.0.0/16</code>.
+                        </p>
+                    </li>
+                    <li class="step-item">
+                        <strong>2. Subnet Creation</strong>
+                        <p>Create 4 Subnets:</p>
+                        <ul style="font-size: 0.9rem; list-style: disc; margin-left: 1.5rem; color: var(--text-muted);">
+                            <li><code>Public-Subnet-1</code> (10.0.1.0/24) - AZ 1a (For Load Balancer)</li>
+                            <li><code>Public-Subnet-2</code> (10.0.2.0/24) - AZ 1b (For Load Balancer)</li>
+                            <li><code>Private-Subnet-1</code> (10.0.3.0/24) - AZ 1a (For Fargate Tasks)</li>
+                            <li><code>Private-Subnet-2</code> (10.0.4.0/24) - AZ 1b (For Fargate Tasks)</li>
+                        </ul>
+                    </li>
+                    <li class="step-item">
+                        <strong>3. Gateways & Routing</strong>
+                        <p>- Attach <strong>Internet Gateway (IGW)</strong> to VPC.<br>
+                            - Create <strong>NAT Gateway</strong> in Public-Subnet-1.<br>
+                            - <strong>Public Route Table:</strong> Add `0.0.0.0/0 -> IGW`. Associate with Public
+                            Subnets.<br>
+                            - <strong>Private Route Table:</strong> Add `0.0.0.0/0 -> NAT`. Associate with Private
+                            Subnets.
+                        </p>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Security Phase -->
+            <div class="card" style="border-left: 4px solid var(--secondary);">
+                <h3><i class="fas fa-shield-alt"></i> Phase B: Security Groups</h2>
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <strong>1. ALB-SG (Load Balancer)</strong>
+                            <p>Inbound: Allow HTTP (80) & HTTPS (443) from `0.0.0.0/0` (Anywhere).</p>
+                        </li>
+                        <li class="step-item">
+                            <strong>2. App-SG (Fargate)</strong>
+                            <p>Inbound: Allow Port 8080 (Spring Boot) <strong>ONLY from ALB-SG ID</strong>.<br>
+                                <em>(Crucial: This prevents direct internet access to containers)</em>
+                            </p>
+                        </li>
+                    </ul>
+            </div>
+
+            <!-- Compute Phase -->
+            <div class="card" style="border-left: 4px solid #f59e0b;">
+                <h3><i class="fas fa-server"></i> Phase C: Compute (ECS Fargate)</h3>
+                <ul class="step-list">
+                    <li class="step-item">
+                        <strong>1. Create Cluster</strong>
+                        <p>ECS Console -> Create Cluster -> "Networking Only (Fargate)". Name:
+                            <code>TopBrains-Cluster</code>. Enable "Container Insights".
+                        </p>
+                    </li>
+                    <li class="step-item">
+                        <strong>2. Task Definition (The Blueprint)</strong>
+                        <p>- Launch Type: Fargate.<br>
+                            - CPU: 0.5 vCPU, Memory: 1 GB.<br>
+                            - Container Definition: Image URI (from ECR), Port Mapping: 8080.</p>
+                    </li>
+                    <li class="step-item">
+                        <strong>3. Create Service</strong>
+                        <p>- Launch Type: <strong>FARGATE_SPOT</strong> (Select "Spot Strategy" in capacity
+                            provider).<br>
+                            - Desired Tasks: 2.<br>
+                            - VPC: Select TopBrains-VPC.<br>
+                            - Subnets: Select <strong>Private-Subnet-1, Private-Subnet-2</strong>.<br>
+                            - Load Balancer: Select "Application Load Balancer", Create New, Target Group: HTTP 8080.
+                        </p>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Scaling Phase -->
+            <div class="card" style="border-left: 4px solid #4ade80;">
+                <h3><i class="fas fa-expand-arrows-alt"></i> Phase D: Auto Scaling Rules</h3>
+                <ul class="step-list">
+                    <li class="step-item">
+                        <strong>1. Target Tracking Policy</strong>
+                        <p>Go to ECS Service -> "Update" -> "Auto Scaling".</p>
+                    </li>
+                    <li class="step-item">
+                        <strong>2. Configuration</strong>
+                        <p>- Min Tasks: 2<br>
+                            - Max Tasks: 50<br>
+                            - Scaling Policy Type: Target Tracking<br>
+                            - Target Value: <strong>50% CPU Utilization</strong><br>
+                            - Scale Out Cooldown: 60 seconds (Fast reaction)</p>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        </section>
+
+        <!-- 7. Budget Defense & AWS Incentives -->
+        <section>
+            <h2>7. "We Have No Budget" - The Defense Strategy</h2>
+            <div class="card"
+                style="background: linear-gradient(145deg, rgba(88, 28, 135, 0.4), rgba(15, 23, 42, 0.9)); border: 1px solid #a855f7;">
+                <h3><i class="fas fa-hand-holding-usd"></i> How to Pay ₹0 (First 12 Months)</h3>
+                <p>If management is hesitant to spend <strong>any</strong> money, we can leverage AWS incentives to fund
+                    this architecture strictly for the first year.</p>
+
+                <ul class="step-list" style="margin-top: 1.5rem;">
+                    <li class="step-item">
+                        <strong style="color: #a855f7;">1. AWS Activate (Startup Credits)</strong>
+                        <p>We can apply for the <strong>AWS Activate Founders</strong> program. This grants
+                            <strong>$1,000 USD (₹83,000)</strong> in credits. This covers the proposed ₹12k/month
+                            architecture for <strong>7 months completely free</strong>.</p>
+                    </li>
+                    <li class="step-item">
+                        <strong style="color: #a855f7;">2. AWS Free Tier (Development Only)</strong>
+                        <p>For our Dev/Test environments, we pay nothing by sticking to limits:</p>
+                        <ul style="font-size: 0.9rem; margin-left: 1rem; color: var(--text-muted);">
+                            <li>• <strong>EC2/Fargate:</strong> 750 free hours (t2.micro/t3.micro).</li>
+                            <li>• <strong>DynamoDB:</strong> 25 GB Storage & 200M requests/month free forever.</li>
+                            <li>• <strong>Lambda:</strong> 1 Million requests/month free forever.</li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="card" style="border-top: 3px solid #f87171; margin-top: 2rem;">
+                <h3><i class="fas fa-exclamation-triangle"></i> Plan B: The "Bare Minimum" (If Rejected)</h3>
+                <p>If the Fargate Architecture is rejected due to cost, we can fall back to this <strong>High-Risk,
+                        Low-Cost</strong> model.</p>
+
+                <table style="width: 100%; margin-top: 1rem; border-collapse: collapse; font-size: 0.9rem;">
+                    <thead style="background: rgba(255,255,255,0.05);">
+                        <tr>
+                            <th style="padding: 0.5rem; text-align: left;">Feature</th>
+                            <th style="padding: 0.5rem; text-align: left;">Plan A (Proposed)</th>
+                            <th style="padding: 0.5rem; text-align: left; color: #f87171;">Plan B (Budget)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="padding: 0.5rem;">Infrastructure</td>
+                            <td style="padding: 0.5rem; color: #4ade80;">Elastic Fargate Fleet</td>
+                            <td style="padding: 0.5rem; color: #f87171;">Single EC2 (t3.medium)</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.5rem;">Max Users</td>
+                            <td style="padding: 0.5rem; color: #4ade80;">10,000+ (Unlimited)</td>
+                            <td style="padding: 0.5rem; color: #f87171;">~800 (Crashes Step)</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.5rem;">Reliability</td>
+                            <td style="padding: 0.5rem; color: #4ade80;">Zero Downtime (Multi-AZ)</td>
+                            <td style="padding: 0.5rem; color: #f87171;">Risk of Total Outage</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.5rem;"><strong>Monthly Cost</strong></td>
+                            <td style="padding: 0.5rem; color: #4ade80;"><strong>₹ 12,200</strong></td>
+                            <td style="padding: 0.5rem; color: #f87171;"><strong>₹ 3,200</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p style="margin-top: 1rem; font-size: 0.85rem; color: #f87171;"><em>*Warning: Plan B saves ₹9k/month
+                        but risks reputation damage if the site crashes during a contest. Not recommended.</em></p>
+            </div>
+        </section>
+
+        <footer>
+            <p>Prepared for Technical Leadership Review • 2026</p>
+        </footer>
+    </div>
+
+    <!-- Presentation Mode Floating Button -->
+    <button id="startPresenting" onclick="startPresentation()" style="
+        position: fixed; 
+        bottom: 2rem; 
+        right: 2rem; 
+        background: #f43f5e; 
+        color: white; 
+        border: none; 
+        padding: 1rem 2rem; 
+        border-radius: 50px; 
+        font-weight: bold; 
+        cursor: pointer; 
+        box-shadow: 0 10px 25px rgba(244, 63, 94, 0.4);
+        z-index: 9999;
+        font-family: 'Outfit', sans-serif;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    ">
+        <i class="fas fa-play-circle"></i> Start Demo Mode
+    </button>
+
+    <!-- Presentation Script -->
+    <script>
+        const steps = [
+            { y: 0, duration: 4000, msg: "Introduction: TopBrains Architecture" },
+            { selector: ".features-grid", duration: 5000, msg: "Executive Summary: 60% Savings" },
+            { id: "diagram", duration: 8000, msg: "Technical Architecture: Fargate + Auto Scaling" },
+            { selector: ".comparison-table", duration: 8000, msg: "Financial Impact: ROI Analysis" },
+            { selector: ".diagram-container pre.mermaid:last-of-type", duration: 6000, msg: "CI/CD Pipeline: Zero-Touch Deployment" },
+            { text: "DevOps Execution Runbook", duration: 8000, msg: "Engineering Handbook: Detailed Steps" }
+        ];
+
+        async function startPresentation() {
+            const btn = document.getElementById('startPresenting');
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Presenting...';
+            btn.style.background = '#333';
+
+            // Create Toast overlay
+            let toast = document.createElement('div');
+            toast.style.cssText = "position:fixed; top:2rem; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.8); color:white; padding:1rem 2rem; border-radius:30px; z-index:10000; font-family:'Outfit',sans-serif; backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,0.2); transition: opacity 0.5s;";
+            document.body.appendChild(toast);
+
+            for (let step of steps) {
+                // Determine target scroll position
+                let targetTop = 0;
+                if (step.id) {
+                    targetTop = document.getElementById(step.id).offsetTop - 100;
+                } else if (step.selector) {
+                    const el = document.querySelector(step.selector);
+                    if (el) targetTop = el.offsetTop - 100;
+                } else if (step.text) {
+                    // Find element by text content (approximate)
+                    const elements = document.getElementsByTagName('h2');
+                    for (let el of elements) {
+                        if (el.textContent.includes("DevOps Execution")) {
+                            targetTop = el.offsetTop - 100;
+                            break;
+                        }
+                    }
+                } else {
+                    targetTop = step.y;
+                }
+
+                // Scroll
+                window.scrollTo({ top: targetTop, behavior: 'smooth' });
+
+                // Show Message
+                toast.innerHTML = `<span style='color:#4ade80'>●</span> ${step.msg}`;
+                toast.style.opacity = "1";
+
+                // Wait
+                await new Promise(r => setTimeout(r, step.duration));
+                toast.style.opacity = "0";
+                await new Promise(r => setTimeout(r, 500)); // small transition wait
+            }
+
+            // Finish
+            toast.remove();
+            btn.innerHTML = '<i class="fas fa-check"></i> Done';
+            setTimeout(() => {
+                btn.innerHTML = '<i class="fas fa-play-circle"></i> Start Demo Mode';
+                btn.style.background = '#f43f5e';
+            }, 3000);
+        }
+    </script>
+
+    <!-- Scripts -->
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'dark',
+            securityLevel: 'loose',
+            themeVariables: {
+                darkMode: true,
+                background: '#1e293b',
+                primaryColor: '#60a5fa',
+                secondaryColor: '#3b82f6',
+                tertiaryColor: '#1e293b',
+                primaryTextColor: '#f8fafc',
+                lineColor: '#94a3b8',
+                mainBkg: '#1e293b',
+                nodeBorder: '#60a5fa'
+            }
+        });
+    </script>
+</body>
+
+</html>
